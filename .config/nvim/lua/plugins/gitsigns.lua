@@ -1,31 +1,22 @@
+-- ]c / [c: in diff mode, the diff's changes; elsewhere, gitsigns' changed blocks.
+local function changed_block(bracket, direction)
+  return function()
+    if vim.wo.diff then
+      vim.cmd.normal({ vim.v.count1 .. bracket .. "c", bang = true })
+    else
+      require("gitsigns").nav_hunk(direction, { target = "all" })
+    end
+  end
+end
+local next_block, previous_block = require("core.repeat_move").pair(changed_block("]", "next"), changed_block("[", "prev"))
+
 return {
   "lewis6991/gitsigns.nvim",
   event = { "BufReadPre", "BufNewFile" },
   opts = {},
   keys = {
-    -- In diff mode, ]c / [c keep jumping between the diff's changes.
-    {
-      "]c",
-      function()
-        if vim.wo.diff then
-          vim.cmd.normal({ vim.v.count1 .. "]c", bang = true })
-        else
-          require("gitsigns").nav_hunk("next", { target = "all" })
-        end
-      end,
-      desc = "Next changed block",
-    },
-    {
-      "[c",
-      function()
-        if vim.wo.diff then
-          vim.cmd.normal({ vim.v.count1 .. "[c", bang = true })
-        else
-          require("gitsigns").nav_hunk("prev", { target = "all" })
-        end
-      end,
-      desc = "Previous changed block",
-    },
+    { "]c", next_block, desc = "Next changed block" },
+    { "[c", previous_block, desc = "Previous changed block" },
     { "<leader>gb", function() require("gitsigns").blame_line({ full = true }) end, desc = "Git blame line" },
     {
       "<leader>go",

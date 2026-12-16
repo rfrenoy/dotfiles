@@ -3,8 +3,15 @@ vim.g.maplocalleader = "\\"
 vim.keymap.set("n", "-", vim.cmd.Ex) -- need nvim 0.8+
 vim.keymap.set("i", "jk", "<ESC>")
 
-vim.keymap.set("n", "[g", function() require("commit_cursor").older() end, { desc = "Commit cursor: older commit" })
-vim.keymap.set("n", "]g", function() require("commit_cursor").newer() end, { desc = "Commit cursor: newer commit" })
+local repeat_move = require("core.repeat_move")
+repeat_move.setup()
+
+local newer_commit, older_commit = repeat_move.pair(
+  function() require("commit_cursor").newer() end,
+  function() require("commit_cursor").older() end
+)
+vim.keymap.set("n", "[g", older_commit, { desc = "Commit cursor: older commit" })
+vim.keymap.set("n", "]g", newer_commit, { desc = "Commit cursor: newer commit" })
 vim.keymap.set("n", "<leader>gw", function() require("commit_cursor").reset() end, { desc = "Commit cursor: back to working tree" })
 vim.keymap.set("n", "<leader>gp", function() require("commit_cursor.panel").toggle() end, { desc = "Commit cursor: toggle the changes panel" })
 
