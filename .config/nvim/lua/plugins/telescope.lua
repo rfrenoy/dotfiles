@@ -18,7 +18,7 @@ return {
         return {
             { '<leader>fb', lazy_telescope('buffers'),                   desc = 'Find buffers' },
             { '<leader>fd', lazy_telescope('diagnostics'),               desc = 'Find diagnostics' },
-            { '<leader>fg', lazy_telescope('git_files'),                 desc = 'Find Git files' },
+            { '<leader>fg', function() require('commit_cursor').changes() end, desc = 'Find changes at the commit cursor' },
             { '<leader>ff', lazy_telescope('find_files'),                desc = 'Find files' },
             { '<leader>/', live_grep_args,                              desc = 'Find files by content' },
             { '<leader>fh', lazy_telescope('help_tags'),                 desc = 'Find help tags' },

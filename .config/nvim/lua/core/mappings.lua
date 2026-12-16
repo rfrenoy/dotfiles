@@ -3,6 +3,10 @@ vim.g.maplocalleader = "\\"
 vim.keymap.set("n", "-", vim.cmd.Ex) -- need nvim 0.8+
 vim.keymap.set("i", "jk", "<ESC>")
 
+vim.keymap.set("n", "[g", function() require("commit_cursor").older() end, { desc = "Commit cursor: older commit" })
+vim.keymap.set("n", "]g", function() require("commit_cursor").newer() end, { desc = "Commit cursor: newer commit" })
+vim.keymap.set("n", "<leader>gw", function() require("commit_cursor").reset() end, { desc = "Commit cursor: back to working tree" })
+
 -- LSP keybindings using Telescope (applied when LSP attaches)
 vim.api.nvim_create_autocmd("LspAttach", {
   group = vim.api.nvim_create_augroup("UserLspKeymaps", { clear = true }),
