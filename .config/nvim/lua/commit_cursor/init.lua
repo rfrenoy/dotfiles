@@ -142,6 +142,27 @@ local function show_file_args(commit, file, ...)
   return vim.list_extend(args, pathspecs(file))
 end
 
+-- Has gitsigns mark the lines the commit changed in a buffer holding the file
+-- as in that commit, by diffing it against the parent commit. A file the
+-- commit added is only marked while it is still on disk.
+local function mark_changed_lines(buf, commit, file)
+  local ok, gitsigns = pcall(require, "gitsigns")
+  if not ok then
+    return
+  end
+  gitsigns.attach({
+    bufnr = buf,
+    ctx = {
+      -- A renamed file is in the parent under its old path.
+      file = file.old_path or file.path,
+      toplevel = M.root(),
+      -- Given both folders, gitsigns stays quiet when the parent has no such file.
+      gitdir = vim.trim(git({ "rev-parse", "--absolute-git-dir" }) or ""),
+      base = commit.sha .. "^",
+    },
+  })
+end
+
 local function first_changed_line(commit, file)
   local diff = git(show_file_args(commit, file, "-U0")) or ""
   local old, new = diff:match("@@ %-(%d+)[,%d]* %+(%d+)")
@@ -216,6 +237,10 @@ function M.open_at_commit(commit, file)
     vim.bo[buf].readonly = true
     vim.api.nvim_win_set_buf(0, buf)
     vim.bo[buf].filetype = vim.filetype.match({ filename = file.path, buf = buf }) or ""
+    -- A deleted file shows as in the parent: it has no changed lines to mark.
+    if file.status ~= "D" then
+      mark_changed_lines(buf, commit, file)
+    end
   else
     vim.api.nvim_win_set_buf(0, buf)
   end
