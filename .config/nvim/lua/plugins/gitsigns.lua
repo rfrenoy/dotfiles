@@ -3,6 +3,29 @@ return {
   event = { "BufReadPre", "BufNewFile" },
   opts = {},
   keys = {
+    -- In diff mode, ]c / [c keep jumping between the diff's changes.
+    {
+      "]c",
+      function()
+        if vim.wo.diff then
+          vim.cmd.normal({ vim.v.count1 .. "]c", bang = true })
+        else
+          require("gitsigns").nav_hunk("next", { target = "all" })
+        end
+      end,
+      desc = "Next changed block",
+    },
+    {
+      "[c",
+      function()
+        if vim.wo.diff then
+          vim.cmd.normal({ vim.v.count1 .. "[c", bang = true })
+        else
+          require("gitsigns").nav_hunk("prev", { target = "all" })
+        end
+      end,
+      desc = "Previous changed block",
+    },
     { "<leader>gb", function() require("gitsigns").blame_line({ full = true }) end, desc = "Git blame line" },
     {
       "<leader>go",
