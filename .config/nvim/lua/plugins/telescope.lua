@@ -18,7 +18,7 @@ return {
         return {
             { '<leader>fb', lazy_telescope('buffers'),                   desc = 'Find buffers' },
             { '<leader>fd', lazy_telescope('diagnostics'),               desc = 'Find diagnostics' },
-            { '<leader>fg', function() require('commit_cursor').changes() end, desc = 'Find changes at the commit cursor' },
+            { '<leader>fg', function() require('commit_cursor.picker').open() end, desc = 'Find changes at the commit cursor' },
             { '<leader>ff', lazy_telescope('find_files'),                desc = 'Find files' },
             { '<leader>/', live_grep_args,                              desc = 'Find files by content' },
             { '<leader>fh', lazy_telescope('help_tags'),                 desc = 'Find help tags' },
@@ -50,6 +50,10 @@ return {
 
 	return {
             defaults = {
+                -- Open picked files beside the changes panel, which only shows its list.
+                get_selection_window = function()
+                    return require('commit_cursor.panel').file_window()
+                end,
                 vimgrep_arguments = {
                     "rg",
                     "--color=never",

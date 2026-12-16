@@ -6,6 +6,7 @@ vim.keymap.set("i", "jk", "<ESC>")
 vim.keymap.set("n", "[g", function() require("commit_cursor").older() end, { desc = "Commit cursor: older commit" })
 vim.keymap.set("n", "]g", function() require("commit_cursor").newer() end, { desc = "Commit cursor: newer commit" })
 vim.keymap.set("n", "<leader>gw", function() require("commit_cursor").reset() end, { desc = "Commit cursor: back to working tree" })
+vim.keymap.set("n", "<leader>gp", function() require("commit_cursor.panel").toggle() end, { desc = "Commit cursor: toggle the changes panel" })
 
 -- LSP keybindings using Telescope (applied when LSP attaches)
 vim.api.nvim_create_autocmd("LspAttach", {
