@@ -232,6 +232,7 @@ function M.open_at_commit(commit, file)
     vim.api.nvim_buf_set_name(buf, name)
     vim.b[buf].commit_cursor_file = name
     vim.b[buf].commit_cursor_path = file.path
+    vim.b[buf].commit_cursor_sha = commit.sha
     vim.bo[buf].bufhidden = "wipe"
     vim.bo[buf].modifiable = false
     vim.bo[buf].readonly = true

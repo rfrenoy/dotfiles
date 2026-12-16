@@ -86,12 +86,8 @@ local function line_of(view, path)
   end
 end
 
--- The path, from the repository root, of the file in the panel's main window.
-local function open_path(panel, view)
-  local win = main_wins[vim.api.nvim_win_get_tabpage(panel)]
-  if not (win and vim.api.nvim_win_is_valid(win)) then
-    return
-  end
+-- The path, from the repository root, of the file in a window.
+local function path_in(win, view)
   local buf = vim.api.nvim_win_get_buf(win)
   if vim.b[buf].commit_cursor_path then
     return vim.b[buf].commit_cursor_path
@@ -101,6 +97,12 @@ local function open_path(panel, view)
   if real and real:sub(1, #view.root + 1) == view.root .. "/" then
     return real:sub(#view.root + 2)
   end
+end
+
+-- The path of the file in the panel's main window.
+local function open_path(panel, view)
+  local win = main_wins[vim.api.nvim_win_get_tabpage(panel)]
+  return win and vim.api.nvim_win_is_valid(win) and path_in(win, view) or nil
 end
 
 -- Marks the file open in the main window, and returns its line.
@@ -124,6 +126,14 @@ end
 local function selected(panel)
   local view = shown[vim.api.nvim_win_get_buf(panel)]
   return view, view and view.files[vim.api.nvim_win_get_cursor(panel)[1] - view.first + 1]
+end
+
+-- Moves the panel cursor without previewing: the preview only follows the
+-- moves you make.
+local function place_cursor(panel, view, line)
+  line = math.min(line, vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(panel)))
+  view.line = line
+  vim.api.nvim_win_set_cursor(panel, { line, 0 })
 end
 
 local function render(panel)
@@ -177,8 +187,7 @@ local function render(panel)
   end
   shown[buf] = view
 
-  local line = mark_open_file(panel) or (was_selected and line_of(view, was_selected.path)) or view.first
-  vim.api.nvim_win_set_cursor(panel, { math.min(line, #lines), 0 })
+  place_cursor(panel, view, mark_open_file(panel) or (was_selected and line_of(view, was_selected.path)) or view.first)
 end
 
 local function render_all()
@@ -189,19 +198,66 @@ local function render_all()
   end
 end
 
+local function on_disk(view, file)
+  return vim.fn.filereadable(view.root .. "/" .. file.path) == 1
+end
+
+-- Shows the file in the main window, as in the commit or, without one, on
+-- disk, unless the main window already shows it. Returns the main window.
+local function show(panel, view, file, commit)
+  local main = main_window(panel)
+  local buf = vim.api.nvim_win_get_buf(main)
+  if path_in(main, view) == file.path and vim.b[buf].commit_cursor_sha == (commit and commit.sha) then
+    return main
+  end
+  vim.api.nvim_win_call(main, function()
+    if commit then
+      cursor.open_at_commit(commit, file)
+    else
+      vim.cmd.edit(vim.fn.fnameescape(view.root .. "/" .. file.path))
+    end
+  end)
+  return main
+end
+
+-- Shows the file under the panel cursor in the main window: as in the commit,
+-- or the file on disk on the working tree.
+local function preview(panel)
+  local view, file = selected(panel)
+  if file and (view.changes.commit or on_disk(view, file)) then
+    show(panel, view, file, view.changes.commit)
+  end
+end
+
+-- Previews once the cursor rests, so holding j stays smooth.
+local preview_timer = assert(vim.uv.new_timer())
+local function preview_when_still()
+  local panel = vim.api.nvim_get_current_win()
+  local view = shown[vim.api.nvim_win_get_buf(panel)]
+  local line = vim.api.nvim_win_get_cursor(panel)[1]
+  if not view or line == view.line then
+    return
+  end
+  view.line = line
+  preview_timer:stop()
+  preview_timer:start(100, 0, vim.schedule_wrap(function()
+    if vim.api.nvim_get_current_win() == panel then
+      preview(panel)
+    end
+  end))
+end
+
 local function open_on_disk()
   local panel = vim.api.nvim_get_current_win()
   local view, file = selected(panel)
   if not file then
     return
   end
-  local path = view.root .. "/" .. file.path
-  if vim.fn.filereadable(path) == 0 then
+  if not on_disk(view, file) then
     cursor.warn_missing(view.changes, file)
     return
   end
-  vim.api.nvim_set_current_win(main_window(panel))
-  vim.cmd.edit(vim.fn.fnameescape(path))
+  vim.api.nvim_set_current_win(show(panel, view, file, nil))
 end
 
 local function open_as_in_commit()
@@ -214,8 +270,7 @@ local function open_as_in_commit()
     vim.notify("The cursor is on the working tree: there is no commit to open the file from", vim.log.levels.WARN)
     return
   end
-  vim.api.nvim_set_current_win(main_window(panel))
-  cursor.open_at_commit(view.changes.commit, file)
+  vim.api.nvim_set_current_win(show(panel, view, file, view.changes.commit))
 end
 
 local function create()
@@ -233,6 +288,7 @@ local function create()
       shown[buf] = nil
     end,
   })
+  vim.api.nvim_create_autocmd("CursorMoved", { group = group, buffer = buf, callback = preview_when_still })
   local win = vim.api.nvim_open_win(buf, false, { split = "left", win = -1, width = WIDTH })
   set_window_options(win, function(_, value)
     return value
@@ -272,7 +328,18 @@ function M.file_window()
   return is_panel(win) and main_window(win) or win
 end
 
-vim.api.nvim_create_autocmd("User", { group = group, pattern = "CommitCursorMoved", callback = render_all })
+vim.api.nvim_create_autocmd("User", {
+  group = group,
+  pattern = "CommitCursorMoved",
+  callback = function()
+    render_all()
+    -- Stepping from the panel previews the file at the new position.
+    local win = vim.api.nvim_get_current_win()
+    if is_panel(win) then
+      preview(win)
+    end
+  end,
+})
 vim.api.nvim_create_autocmd({ "BufWritePost", "FocusGained" }, { group = group, callback = render_all })
 
 vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, {
@@ -293,7 +360,7 @@ vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, {
     local panel = find_panel(tab)
     local line = panel and mark_open_file(panel)
     if line then
-      vim.api.nvim_win_set_cursor(panel, { line, 0 })
+      place_cursor(panel, shown[vim.api.nvim_win_get_buf(panel)], line)
     end
   end,
 })
